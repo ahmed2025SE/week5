@@ -1,14 +1,43 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, Outlet, Link, useLocation } from "react-router-dom";
 import { HiMenuAlt2, HiX, HiHome, HiShoppingBag, HiPlus, HiLogout, HiSearch, HiShieldCheck } from "react-icons/hi";
 import api from "../../api/api";
 
 function Dashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeMenu, setActiveMenu] = useState("dashboard");
+  const [loading, setLoading] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [activeMenu, setActiveMenu] = useState<string>("dashboard");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  // Debounce function
+  const debounce = (func: Function, delay: number) => {
+    let timeoutId: ReturnType<typeof setTimeout>;
+    return function (this: any, ...args: any[]) {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => func.apply(this, args), delay);
+    };
+  };
+
+  // Handle search with debounce
+  const handleSearch = useCallback(debounce((query: string) => {
+    if (location.pathname.startsWith('/dashboard/products')) {
+      if (query.trim()) {
+        navigate(`/dashboard/products?search=${encodeURIComponent(query)}`, { replace: true });
+      } else {
+        navigate('/dashboard/products', { replace: true });
+      }
+    }
+  }, 500), [location.pathname, navigate]);
+
+  // Handle search input change
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const query = e.target.value;
+    setSearchQuery(query);
+    handleSearch(query);
+  };
 
   const toggleSidebar = () => {
     setSidebarOpen(!sidebarOpen);
@@ -35,7 +64,6 @@ function Dashboard() {
     fetchUser();
   }, []);
 
-  const location = useLocation();
   const currentPath = location.pathname;
 
   if (loading) {
@@ -165,16 +193,29 @@ function Dashboard() {
             </div>
             
             <div className="flex items-center space-x-2 sm:space-x-4">
-              <div className="relative">
+              <form onSubmit={(e) => e.preventDefault()} className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <HiSearch className="h-4 w-4 sm:h-5 sm:w-5 text-gray-400" />
                 </div>
                 <input
                   type="text"
+                  value={searchQuery}
+                  onChange={handleSearchChange}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (searchQuery.trim()) {
+                        navigate(`/dashboard/products?search=${encodeURIComponent(searchQuery)}`);
+                      } else {
+                        navigate('/dashboard/products');
+                      }
+                    }
+                  }}
                   className="block w-40 sm:w-64 md:w-80 lg:w-96 pl-8 sm:pl-10 pr-2 sm:pr-3 py-1.5 sm:py-2 text-sm border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-colors"
-                  placeholder="Search"
+                  placeholder="Search products..."
                 />
-              </div>
+                <button type="submit" className="sr-only">Search</button>
+              </form>
               <button className="p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
                 <span className="sr-only">View notifications</span>
                 <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
